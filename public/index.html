@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Twin Finder</title>
+<meta name="description" content="Upload your Wrapped audio twin screenshots and find the real person behind them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: a late-night party flyer — playful, quick, warm.
+IDEA: two listening rings drifting together until they overlap.
+PICTURE: the two rings, large, with the overlap glowing; they snap together on a match.
+COLOUR and TYPE: deep plum ground, coral and butter-yellow rings, lilac ink; Archivo Black + Figtree.
+LAYOUT: one calm column; upload, check, about you, socials, alerts, results.
+*/
+:root{color-scheme:dark;--bg:#1b0f26;--panel:#26173a;--line:#3b2752;--ink:#f1e8ff;--mute:#b9a6d4;--a:#ff6f4f;--b:#ffd75e;--ok:#8ef0b1;--bad:#ff8c8c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Archivo Black",Impact,sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,7vw,52px)}h2{font-size:22px;margin-bottom:6px}
+p{margin:0 0 10px}a{color:var(--b)}
+.wrap{max-width:640px;margin:0 auto;padding:28px 18px 80px}
+.hero{display:grid;gap:14px;text-align:center;justify-items:center;padding-top:10px}
+.hero p{color:var(--mute);max-width:30em}
+.rings{width:min(300px,78vw);aspect-ratio:3/2;display:block}
+.rings circle{fill:none;stroke-width:10;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.rings .l{stroke:var(--a);transform:translateX(-14px)}.rings .r{stroke:var(--b);transform:translateX(14px)}
+.matched .rings .l,.matched .rings .r{transform:translateX(0)}
+.rings .glow{fill:#ffa35c;opacity:0;transition:opacity .9s}.matched .rings .glow{opacity:.5}
+@media(prefers-reduced-motion:reduce){.rings *{transition:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:18px}
+.hint{color:var(--mute);font-size:14px}
+.drop{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:16px;padding:26px 14px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover,.drop.over{border-color:var(--b);background:#ffffff08}
+.drop strong{font-size:18px}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.thumb{width:84px;border-radius:10px;overflow:hidden;background:#0004;font-size:12px;text-align:center}
+.thumb img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block}
+.thumb span{display:block;padding:3px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:#120a1b;border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:46px;width:100%}
+input:focus,select:focus,button:focus-visible,.drop:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+input.filled{border-color:#ffd75e88}
+.req{color:var(--a);font-weight:700}
+.missing{border-color:var(--bad)!important;box-shadow:0 0 0 2px #ff8c8c44}
+.check{display:flex;gap:10px;align-items:center;font-weight:600}
+.check input{width:22px;height:22px;min-height:0;accent-color:var(--a)}
+button{font:700 16px Figtree,sans-serif;border:0;border-radius:999px;padding:13px 22px;min-height:48px;cursor:pointer;background:var(--a);color:#1b0f26}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{padding:8px 14px;min-height:40px;font-size:14px}
+button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.err{color:var(--bad);font-weight:600;margin-top:10px}
+.prefix{position:relative}.prefix input{padding-left:30px}.prefix::before{content:"@";position:absolute;left:12px;bottom:12px;color:var(--mute)}
+.match{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start;padding:16px 0;border-top:1px solid var(--line)}
+.match:first-of-type{border-top:0;padding-top:4px}
+.score{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:16px "Archivo Black",sans-serif;background:conic-gradient(var(--b) calc(var(--p)*1%),#ffffff14 0)}
+.score span{width:60px;height:60px;border-radius:50%;background:var(--panel);display:grid;place-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font-size:13px;padding:3px 10px;border-radius:999px;background:#ffffff12}
+.socials{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.socials a,.socials span{font-weight:700;font-size:14px;padding:7px 12px;border-radius:999px;background:var(--b);color:#1b0f26;text-decoration:none}
+.socials span{background:#ffffff1c;color:var(--ink)}
+.linkbox{display:flex;gap:8px;margin-top:8px}.linkbox input{font-size:14px}
+.status{font-size:14px;color:var(--mute);margin-top:6px}
+.hide{display:none!important}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
+@media(max-width:480px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:16px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header class="hero">
+    <svg class="rings" viewBox="0 0 300 200" aria-hidden="true">
+      <ellipse class="glow" cx="150" cy="100" rx="22" ry="52"/>
+      <circle class="l" cx="115" cy="100" r="70"/>
+      <circle class="r" cx="185" cy="100" r="70"/>
+    </svg>
+    <h1 id="title">Find your audio twin</h1>
+    <p id="lede">Wrapped told you someone out there listens just like you. Upload your twin screenshots and we'll find the real person, if they've uploaded too.</p>
+  </header>
+
+  <!-- STEP 1: upload -->
+  <section id="s-upload">
+    <div class="card">
+      <h2>Your screenshots</h2>
+      <p class="hint">Add both: the <b>My Audio Twin</b> card and the <b>How We're Connected</b> card. They're read on your phone; the images are never uploaded.</p>
+      <label class="drop" id="drop" tabindex="0">
+        <strong>Tap to choose screenshots</strong>
+        <span class="hint">or drop them here</span>
+        <input id="files" type="file" accept="image/*" multiple class="hide">
+      </label>
+      <div class="thumbs" id="thumbs"></div>
+      <p class="status" id="ocrStatus"></p>
+    </div>
+  </section>
+
+  <!-- STEP 2: details -->
+  <form id="form" novalidate>
+    <div class="card">
+      <h2>Your twin's card</h2>
+      <p class="hint">Filled in from your screenshot. Fix anything that looks off.</p>
+      <div class="grid">
+        <label class="full">Located close to<input name="t_place" placeholder="e.g. Lyon, France" autocomplete="off"></label>
+        <label><span>Age <b class="req">*</b></span><input name="t_age" inputmode="numeric" placeholder="e.g. 26"></label>
+        <label><span>Star sign <b class="req">*</b></span><select name="t_sign"></select></label>
+        <label>Usually listens<select name="t_time"></select></label>
+        <label><span>Joined Spotify <b class="req">*</b></span><span class="grid"><select name="t_month"></select><input name="t_year" inputmode="numeric" placeholder="e.g. 2020" aria-label="Year"></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>How you're connected</h2>
+      <p class="hint">Your twin gets the same card, so this is the strongest clue.</p>
+      <div class="grid">
+        <label>Top artists in common<input name="c_shared" inputmode="numeric" placeholder="e.g. 26"></label>
+        <label>Song you both played<input name="c_song" placeholder="e.g. POP OUT"></label>
+        <label>"We both jump from…"<input name="c_a" placeholder="e.g. Playboi Carti"></label>
+        <label>"…to"<input name="c_b" placeholder="e.g. aespa"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>About you</h2>
+      <p class="hint">Your twin's card shows these things about <i>you</i>, so this is how they'll find you. Location is the nearest big city. <b class="req">*</b> = required</p>
+      <div class="grid">
+        <label class="full">Your city, country<input name="m_place" placeholder="e.g. Toronto, Canada" autocomplete="address-level2"></label>
+        <label><span>Your age <b class="req">*</b></span><input name="m_age" inputmode="numeric" placeholder="e.g. 22"></label>
+        <label><span>Your star sign <b class="req">*</b></span><select name="m_sign"></select></label>
+        <label>When you usually listen<select name="m_time"></select></label>
+        <label><span>You joined Spotify <b class="req">*</b></span><span class="grid"><select name="m_month"></select><input name="m_year" inputmode="numeric" placeholder="Year" aria-label="Year"></span></label>
+        <p class="hint full">Not sure when you joined? Search your email for "Welcome to Spotify" — the oldest one is your join date.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Your socials</h2>
+      <p class="hint">Add at least one. Only someone who strongly matches you will see these, so your twin can see what you're like.</p>
+      <div class="grid">
+        <label class="full">First name or nickname <span class="hint">(optional)</span><input name="name" maxlength="40" autocomplete="given-name"></label>
+        <label>Instagram<span class="prefix"><input name="s_instagram" autocapitalize="off"></span></label>
+        <label>TikTok<span class="prefix"><input name="s_tiktok" autocapitalize="off"></span></label>
+        <label>X / Twitter<span class="prefix"><input name="s_x" autocapitalize="off"></span></label>
+        <label>Snapchat<input name="s_snapchat" autocapitalize="off"></label>
+        <label>Discord<input name="s_discord" autocapitalize="off"></label>
+        <label>Spotify profile link<input name="s_spotify" placeholder="open.spotify.com/user/…" autocapitalize="off"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tell me when my twin joins</h2>
+      <p class="hint">If your twin hasn't uploaded yet, we'll send one message when they do. Never shown to anyone, never used for anything else.</p>
+      <div class="grid">
+        <label class="check full"><input type="checkbox" name="notifyEmail"> Email me</label>
+        <label class="full hide" id="emailRow">Email<input name="email" type="email" autocomplete="email"></label>
+        <label class="check full"><input type="checkbox" name="notifyPhone"> Text me</label>
+        <label class="full hide" id="phoneRow">Mobile number<input name="phone" type="tel" autocomplete="tel" placeholder="+1 416 555 0123"></label>
+      </div>
+    </div>
+
+    <p class="err" id="err" role="alert"></p>
+    <div class="row"><button id="submit" type="submit">Find my twin</button><button type="button" class="ghost hide" id="cancelEdit">Cancel</button></div>
+  </form>
+
+  <!-- STEP 3: results -->
+  <section id="s-results" class="hide">
+    <div class="card" id="results"></div>
+    <div class="card">
+      <h2>Your private link</h2>
+      <p class="hint">Bookmark it to check back or edit later. Anyone with it can edit your entry, so keep it to yourself.</p>
+      <div class="linkbox"><input id="myLink" readonly><button class="small" type="button" id="copyLink">Copy</button></div>
+      <div class="row"><button class="ghost small" type="button" id="edit">Edit my details</button><button class="ghost small" type="button" id="del">Delete me</button><button class="ghost small" type="button" id="share">Share the site</button></div>
+      <p class="status" id="linkStatus"></p>
+    </div>
+  </section>
+
+  <footer>Not affiliated with Spotify. <span id="count"></span></footer>
+</div>
+
+<script src="parse.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const form = $("#form");
+const F = (n) => form.elements[n];
+const { SIGNS, MONTHS } = window.TwinParse;
+const TIMES = ["Morning", "Afternoon", "Evening", "Late night"];
+const KEY = "twinfinder.me";
+let me = null; // {id, token}
+
+// ---------- selects ----------
+const opts = (list, ph) => `<option value="">${ph}</option>` + list.map((v) => `<option>${v}</option>`).join("");
+for (const p of ["t", "m"]) {
+  F(p + "_sign").innerHTML = opts(SIGNS, "Choose…");
+  F(p + "_time").innerHTML = opts(TIMES, "Choose…");
+  F(p + "_month").innerHTML = opts(MONTHS, "Month");
+}
+const set = (name, v) => { if (v == null || v === "") return; const el = F(name); el.value = v; el.classList.add("filled"); };
+
+// ---------- alerts toggles ----------
+const toggles = () => {
+  $("#emailRow").classList.toggle("hide", !F("notifyEmail").checked);
+  $("#phoneRow").classList.toggle("hide", !F("notifyPhone").checked);
+};
+F("notifyEmail").addEventListener("change", toggles);
+F("notifyPhone").addEventListener("change", toggles);
+
+// ---------- screenshots -> text ----------
+// Wrapped text is lime/yellow on a dark grainy background: keep only those pixels, black on white.
+function prep(img) {
+  const scale = Math.min(1, 1400 / img.naturalHeight);
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const on = p[i + 1] > 170 && p[i] > 140 && p[i + 2] < 170;
+    p[i] = p[i + 1] = p[i + 2] = on ? 0 : 255;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+const loadImg = (file) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+const waitTess = () => new Promise((res) => { const t = setInterval(() => { if (window.Tesseract) { clearInterval(t); res(); } }, 100); });
+
+async function readFiles(files) {
+  const status = $("#ocrStatus");
+  const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, 4);
+  if (!list.length) return;
+  status.textContent = "Loading the text reader…";
+  await waitTess();
+  let found = 0;
+  for (const [n, file] of list.entries()) {
+    const img = await loadImg(file);
+    const th = document.createElement("div");
+    th.className = "thumb";
+    th.innerHTML = `<img alt=""><span>Reading…</span>`;
+    th.querySelector("img").src = img.src;
+    $("#thumbs").append(th);
+    try {
+      const { data } = await Tesseract.recognize(prep(img), "eng", {
+        logger: (m) => { if (m.status === "recognizing text") status.textContent = `Reading screenshot ${n + 1} of ${list.length}… ${Math.round(m.progress * 100)}%`; },
+      });
+      const { kind, fields: f } = TwinParse.parse(data.text);
+      if (kind === "twin") {
+        set("t_place", f.place); set("t_age", f.age); set("t_sign", f.sign); set("t_time", f.time);
+        set("t_month", f.joinedMonth); set("t_year", f.joinedYear);
+        th.querySelector("span").textContent = "Twin card ✓"; found++;
+      } else if (kind === "conn") {
+        set("c_shared", f.shared); set("c_song", f.song); set("c_a", f.artistA); set("c_b", f.artistB);
+        th.querySelector("span").textContent = "Connected ✓"; found++;
+      } else th.querySelector("span").textContent = "Not a twin card";
+    } catch { th.querySelector("span").textContent = "Couldn't read"; }
+  }
+  status.textContent = found ? "Done. Check the details below, then add yours." : "Couldn't find twin details in those. You can type them in below.";
+  if (found) form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+const drop = $("#drop");
+$("#files").addEventListener("change", (e) => readFiles(e.target.files));
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#files").click(); } });
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); readFiles(e.dataTransfer.files); });
+
+// ---------- submit ----------
+const joined = (p) => [F(p + "_month").value, F(p + "_year").value].filter(Boolean).join(" ");
+function payload() {
+  const v = (n) => F(n).value.trim();
+  return {
+    ...(me || {}),
+    twin: { place: v("t_place"), age: v("t_age"), sign: v("t_sign"), time: v("t_time"), joined: joined("t") },
+    conn: { shared: v("c_shared"), song: v("c_song"), artistA: v("c_a"), artistB: v("c_b") },
+    me: { place: v("m_place"), age: v("m_age"), sign: v("m_sign"), time: v("m_time"), joined: joined("m") },
+    name: v("name"),
+    socials: Object.fromEntries(["instagram", "tiktok", "x", "snapchat", "discord", "spotify"].map((k) => [k, v("s_" + k)])),
+    notifyEmail: F("notifyEmail").checked, email: v("email"),
+    notifyPhone: F("notifyPhone").checked, phone: v("phone"),
+  };
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "content-type": "application/json" } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong. Try again.");
+  return j;
+}
+// Age, star sign and join date (month + year) are required for you and for your twin's card.
+const REQUIRED = [
+  ["m_age", "your age"], ["m_sign", "your star sign"], ["m_month", "the month you joined Spotify"], ["m_year", "the year you joined Spotify"],
+  ["t_age", "your twin's age"], ["t_sign", "your twin's star sign"], ["t_month", "your twin's join month"], ["t_year", "your twin's join year"],
+];
+const thisYear = new Date().getFullYear();
+function invalid(name) {
+  const v = F(name).value.trim();
+  if (!v) return true;
+  if (name.endsWith("_age")) return !(+v >= 13 && +v <= 110);
+  if (name.endsWith("_year")) return !(/^\d{4}$/.test(v) && +v >= 2006 && +v <= thisYear);
+  return false;
+}
+function check() {
+  form.querySelectorAll(".missing").forEach((n) => n.classList.remove("missing"));
+  const bad = REQUIRED.filter(([n]) => invalid(n));
+  bad.forEach(([n]) => F(n).classList.add("missing"));
+  if (bad.length) F(bad[0][0]).focus();
+  return bad.map(([, label]) => label);
+}
+form.addEventListener("input", (e) => { if (e.target.classList.contains("missing") && !invalid(e.target.name)) e.target.classList.remove("missing"); });
+form.addEventListener("change", (e) => { if (e.target.classList.contains("missing") && !invalid(e.target.name)) e.target.classList.remove("missing"); });
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#err").textContent = "";
+  const bad = check();
+  if (bad.length) { $("#err").textContent = "Please add " + (bad.length > 1 ? bad.slice(0, -1).join(", ") + " and " + bad.at(-1) : bad[0]) + "."; return; }
+  const btn = $("#submit");
+  btn.disabled = true; btn.textContent = "Searching…";
+  try {
+    const res = await api("/api/entry", { method: "POST", body: JSON.stringify(payload()) });
+    save(res); show(res);
+  } catch (x) { $("#err").textContent = x.message; }
+  btn.disabled = false; btn.textContent = me ? "Save changes" : "Find my twin";
+});
+
+// ---------- results ----------
+const SOCIAL = {
+  instagram: ["Instagram", (h) => `https://instagram.com/${h}`],
+  tiktok: ["TikTok", (h) => `https://www.tiktok.com/@${h}`],
+  x: ["X", (h) => `https://x.com/${h}`],
+  snapchat: ["Snapchat", (h) => `https://www.snapchat.com/add/${h}`],
+  spotify: ["Spotify", (h) => `https://open.spotify.com/user/${h}`],
+  discord: ["Discord", null],
+};
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+function show(res) {
+  const box = $("#results");
+  box.replaceChildren();
+  const strong = res.matches.filter((m) => m.strong);
+  document.body.classList.toggle("matched", strong.length > 0);
+  $("#title").textContent = strong.length ? "We found your twin" : "Your twin isn't here yet";
+  $("#lede").textContent = strong.length
+    ? "Say hi. They got the same Wrapped card you did."
+    : res.entry.email || res.entry.phone
+      ? "You're on the list. We'll message you the moment they upload."
+      : "You're on the list. Check back with your private link, or turn on alerts below so we can tell you.";
+
+  box.append(el("h2", null, res.matches.length ? "Matches" : "No match yet"));
+  if (!res.matches.length) {
+    box.append(el("p", "hint", `${res.total} ${res.total === 1 ? "person has" : "people have"} uploaded so far. The more people who upload, the better the odds, so share the site where your friends will see it.`));
+  }
+  for (const m of res.matches) {
+    const row = el("div", "match");
+    const sc = el("div", "score"); sc.style.setProperty("--p", m.score); sc.append(el("span", null, m.score + "%"));
+    const body = el("div");
+    body.append(el("strong", null, m.strong ? m.name : "Possible match"));
+    if (m.about) body.append(el("div", "hint", [m.about.age, m.about.sign, m.about.place].filter(Boolean).join(" · ")));
+    const chips = el("div", "chips");
+    for (const h of m.matched) chips.append(el("span", "chip", h));
+    body.append(chips);
+    if (m.socials) {
+      const s = el("div", "socials");
+      for (const [k, h] of Object.entries(m.socials)) {
+        const [label, url] = SOCIAL[k] || [k, null];
+        if (url) { const a = el("a", null, `${label} · ${h}`); a.href = url(encodeURIComponent(h)); a.target = "_blank"; a.rel = "noopener noreferrer"; s.append(a); }
+        else s.append(el("span", null, `${label} · ${h}`));
+      }
+      body.append(s);
+    } else body.append(el("div", "hint", "Some details line up but not enough to be sure, so their socials stay hidden."));
+    row.append(sc, body); box.append(row);
+  }
+  if (!res.entry.email && !res.entry.phone && !strong.length) {
+    const b = el("button", "small", "Turn on alerts"); b.type = "button"; b.onclick = edit;
+    const r = el("div", "row"); r.append(b); box.append(r);
+  }
+  $("#count").textContent = `${res.total} ${res.total === 1 ? "person" : "people"} looking for their twin.`;
+  $("#s-upload").classList.add("hide"); form.classList.add("hide"); $("#s-results").classList.remove("hide");
+  $("#cancelEdit").classList.add("hide");
+  window.scrollTo(0, 0);
+}
+
+function fill(e) {
+  const split = (j) => { const m = String(j || "").split(" "); return m.length === 2 ? m : ["", j || ""]; };
+  for (const [p, src] of [["t", e.twin], ["m", e.me]]) {
+    if (!src) continue;
+    F(p + "_place").value = src.place || ""; F(p + "_age").value = src.age || "";
+    F(p + "_sign").value = src.sign || ""; F(p + "_time").value = src.time || "";
+    const [mo, yr] = split(src.joined); F(p + "_month").value = mo; F(p + "_year").value = yr;
+  }
+  if (e.conn) { F("c_shared").value = e.conn.shared || ""; F("c_song").value = e.conn.song || ""; F("c_a").value = e.conn.artistA || ""; F("c_b").value = e.conn.artistB || ""; }
+  F("name").value = e.name || "";
+  for (const k of Object.keys(SOCIAL)) F("s_" + k).value = e.socials?.[k] || "";
+  F("email").value = e.email || ""; F("notifyEmail").checked = !!e.email;
+  F("phone").value = e.phone || ""; F("notifyPhone").checked = !!e.phone;
+  toggles();
+}
+let last = null;
+function edit() {
+  fill(last.entry);
+  $("#s-results").classList.add("hide"); form.classList.remove("hide"); $("#s-upload").classList.remove("hide");
+  $("#submit").textContent = "Save changes"; $("#cancelEdit").classList.remove("hide");
+  form.scrollIntoView();
+}
+$("#edit").onclick = edit;
+$("#cancelEdit").onclick = () => show(last);
+
+// ---------- private link ----------
+const linkFor = (m) => `${location.origin}/#me=${m.id}.${m.token}`;
+function save(res) {
+  last = res; me = { id: res.id, token: res.token };
+  try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {}
+  $("#myLink").value = linkFor(me);
+  history.replaceState(null, "", "#me=" + me.id + "." + me.token);
+}
+$("#copyLink").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#myLink").value); $("#linkStatus").textContent = "Copied."; }
+  catch { $("#myLink").select(); $("#linkStatus").textContent = "Select the link and copy it."; }
+};
+$("#share").onclick = async () => {
+  const data = { title: "Audio Twin Finder", text: "Find your Spotify Wrapped audio twin", url: location.origin };
+  try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(location.origin); $("#linkStatus").textContent = "Site link copied."; } } catch {}
+};
+let armed = false;
+$("#del").onclick = async () => {
+  if (!armed) { armed = true; $("#del").textContent = "Tap again to delete"; setTimeout(() => { armed = false; $("#del").textContent = "Delete me"; }, 4000); return; }
+  try {
+    await api(`/api/entry/${me.id}?t=${encodeURIComponent(me.token)}`, { method: "DELETE" });
+    try { localStorage.removeItem(KEY); } catch {}
+    location.href = "/";
+  } catch (x) { $("#linkStatus").textContent = x.message; }
+};
+
+// ---------- start ----------
+async function start() {
+  let saved = null;
+  const h = location.hash.match(/^#me=([\w-]+)\.([\w-]+)$/);
+  if (h) saved = { id: h[1], token: h[2] };
+  else { try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {} }
+  if (saved?.id) {
+    try { const res = await api(`/api/entry/${saved.id}?t=${encodeURIComponent(saved.token)}`); save(res); show(res); return; }
+    catch { try { localStorage.removeItem(KEY); } catch {} history.replaceState(null, "", "/"); }
+  }
+  try { const s = await api("/api/stats"); if (s.total) $("#count").textContent = `${s.total} ${s.total === 1 ? "person" : "people"} looking for their twin.`; } catch {}
+}
+start();
+}
+</script>
+</body>
+</html>

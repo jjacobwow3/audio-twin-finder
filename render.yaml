@@ -1,0 +1,19 @@
+# Render Blueprint: free web service. Data lives in a free Turso database
+# (Render's free plan has no disk). Fill in the values marked sync: false.
+services:
+  - type: web
+    name: audio-twin-finder
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

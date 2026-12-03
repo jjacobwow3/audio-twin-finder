@@ -1,0 +1,74 @@
+# Audio Twin Finder
+
+People upload their Spotify Wrapped **My Audio Twin** and **How We're Connected** screenshots. The site reads them, saves the details, and matches each person with the one whose card describes them.
+
+## How matching works
+
+Your twin card describes your twin, and their card describes you. So every entry stores two things:
+
+- **Your twin's card** (from the screenshot): city, age, star sign, listening time, join date
+- **About you** (typed in): the same fields, describing you
+
+**Age, star sign and Spotify join date (month and year) are required** for both you and your twin's card. The page checks them before submitting, and the server checks them again.
+
+A pair matches when **A's own details fit B's twin card** *and* **B's own details fit A's twin card**. Age and star sign must agree both ways. The **How We're Connected** card is the same for both twins (shared artist count, the song you both played, the "jump from X to Y" artists), so it counts as the strongest clue.
+
+- 50% or higher: shown as a "possible match", with socials hidden
+- 75% or higher: shown as your twin, with their socials visible, and they get an email or text alert if they turned alerts on
+
+Screenshots are read **in the visitor's browser** with Tesseract.js. Only the text fields are sent to the server, never the images.
+
+## Privacy
+
+- Socials are only shown to someone who scores 75% or higher with you.
+- Email and phone are kept in separate columns and are never sent to anyone else. They're only used for the one alert.
+- Nobody can browse the list of entries. You only ever see your own matches.
+- Each person gets a private link (`/#me=id.token`) to come back to, edit, or delete their entry. That link is also what the alert sends.
+
+## Run it locally
+
+Needs **Node 22.5 or newer**. There's nothing to install.
+
+```bash
+npm start            # then open http://localhost:3000
+```
+
+The database is a single SQLite file (`twins.db`) that's created automatically.
+
+## Environment variables
+
+| Variable | What it's for |
+|---|---|
+| `PORT` | Defaults to 3000 (hosts set this for you) |
+| `PUBLIC_URL` | Your site's address, e.g. `https://audio-twin-finder.onrender.com`. Used in alert links |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Store data in a free [Turso](https://turso.tech) database instead of a local file. Needed on hosts with no disk, like Render's free plan |
+| `DB_PATH` | Local SQLite file when Turso isn't set (default `./twins.db`) |
+| `RESEND_API_KEY`, `FROM_EMAIL` | Email alerts through [Resend](https://resend.com). `FROM_EMAIL` must be on a domain you've verified there |
+| `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` | Text alerts through [Twilio](https://twilio.com). `TWILIO_FROM` is your Twilio number |
+
+If the email or SMS keys aren't set, alerts are printed to the server log instead.
+
+## Deploying for free (Render + Turso)
+
+1. **Database:** sign up at turso.tech (GitHub sign-in works), create a database, and copy its **URL** (`libsql://…`) and an **auth token**.
+2. **Site:** sign up at render.com with GitHub, choose **New → Web Service**, pick this repo, and set:
+   - Instance type: **Free**
+   - Build command `npm install`, start command `npm start`
+   - Environment: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `NODE_VERSION=22`
+3. Once it's live, add `PUBLIC_URL` with the `onrender.com` address Render gives you.
+
+Render's free sites sleep after 15 minutes with no visitors, so the next visit takes about a minute to wake up. Your data is safe in Turso while it sleeps. A paid Render instance (from about US$7/month) stays awake.
+
+Every push to the repo redeploys the site automatically.
+
+## Files
+
+- `server.js`: API, matching, storage, alerts
+- `public/index.html`: the whole site (upload, reading screenshots, form, results)
+- `public/parse.js`: turns screenshot text into fields (also runs in Node for testing)
+
+## Tweaking
+
+- Match thresholds: `SHOW` and `REVEAL` at the top of `server.js`
+- Field weights: `fit()` and `connFit()` in `server.js`
+- If Spotify uses different wording on some cards, adjust the patterns in `public/parse.js`. Visitors can always fix fields by hand anyway.

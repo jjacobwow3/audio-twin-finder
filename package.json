@@ -1,0 +1,9 @@
+{
+  "name": "audio-twin-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Upload your Spotify Wrapped audio twin screenshots and find the real person.",
+  "main": "server.js",
+  "scripts": { "start": "node --no-warnings server.js" },
+  "engines": { "node": ">=22.5" }
+}
