@@ -12,7 +12,8 @@ const crypto = require("node:crypto");
 
 const PORT = Number(process.env.PORT) || 3000;
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, "twins.db");
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
+// Render sets RENDER_EXTERNAL_URL automatically, so alert links work without extra setup.
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const PUBLIC = path.join(__dirname, "public");
 
 // A pair must score at least SHOW to be listed, and REVEAL to show socials and trigger alerts.

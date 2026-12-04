@@ -55,7 +55,7 @@ If the email or SMS keys aren't set, alerts are printed to the server log instea
    - Instance type: **Free**
    - Build command `npm install`, start command `npm start`
    - Environment: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `NODE_VERSION=22`
-3. Once it's live, add `PUBLIC_URL` with the `onrender.com` address Render gives you.
+3. That's it. On Render the site picks up its own address automatically (used in alert links). Set `PUBLIC_URL` only if you add a custom domain.
 
 Render's free sites sleep after 15 minutes with no visitors, so the next visit takes about a minute to wake up. Your data is safe in Turso while it sleeps. A paid Render instance (from about US$7/month) stays awake.
 
