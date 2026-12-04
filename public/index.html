@@ -49,6 +49,8 @@ input.filled{border-color:#ffd75e88}
 .missing{border-color:var(--bad)!important;box-shadow:0 0 0 2px #ff8c8c44}
 .check{display:flex;gap:10px;align-items:center;font-weight:600}
 .check input{width:22px;height:22px;min-height:0;accent-color:var(--a)}
+.joinhelp{display:grid;gap:8px}.joinhelp details{background:#ffffff08;border-radius:12px;padding:10px 12px}.joinhelp summary{cursor:pointer;font-weight:700;min-height:28px}.joinhelp ol{padding-left:20px;margin:8px 0}.small-drop{padding:14px}
+input:disabled,select:disabled{opacity:.45}
 button{font:700 16px Figtree,sans-serif;border:0;border-radius:999px;padding:13px 22px;min-height:48px;cursor:pointer;background:var(--a);color:#1b0f26}
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button.small{padding:8px 14px;min-height:40px;font-size:14px}
@@ -132,8 +134,24 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
         <label><span>Your age <b class="req">*</b></span><input name="m_age" inputmode="numeric" placeholder="e.g. 22"></label>
         <label><span>Your star sign <b class="req">*</b></span><select name="m_sign"></select></label>
         <label>When you usually listen<select name="m_time"></select></label>
-        <label><span>You joined Spotify <b class="req">*</b></span><span class="grid"><select name="m_month"></select><input name="m_year" inputmode="numeric" placeholder="Year" aria-label="Year"></span></label>
-        <p class="hint full">Not sure when you joined? Search your email for "Welcome to Spotify" — the oldest one is your join date.</p>
+        <label><span>You joined Spotify <b class="req" id="joinReq">*</b></span><span class="grid"><select name="m_month"></select><input name="m_year" inputmode="numeric" placeholder="Year" aria-label="Year"></span></label>
+        <div class="full joinhelp">
+          <label class="check"><input type="checkbox" name="m_unknown"> I don't know when I joined</label>
+          <details>
+            <summary>Find my exact join date</summary>
+            <ol class="hint">
+              <li>Quickest guess: search your email for "Welcome to Spotify". The oldest one is roughly when you joined.</li>
+              <li>Exact date: on <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">spotify.com/account/privacy</a>, request <b>Account data</b>. Spotify emails you a download, usually within a few days.</li>
+              <li>Upload that download here (the .zip, or Userdata.json from inside it). We read the date on your device; the file isn't uploaded.</li>
+            </ol>
+            <label class="drop small-drop" tabindex="0">
+              <strong>Choose Spotify data file</strong>
+              <input id="spData" type="file" accept=".zip,.json,application/zip,application/json" class="hide">
+            </label>
+            <p class="status" id="spStatus" role="status"></p>
+          </details>
+          <p class="hint">Not sure? You can still match. Your age, star sign and the "How we're connected" card do most of the work.</p>
+        </div>
       </div>
     </div>
 
@@ -182,6 +200,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
 </div>
 
 <script src="parse.js"></script>
+<script src="spotifydata.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
 <script>
 {
@@ -276,7 +295,8 @@ function payload() {
     ...(me || {}),
     twin: { place: v("t_place"), age: v("t_age"), sign: v("t_sign"), time: v("t_time"), joined: joined("t") },
     conn: { shared: v("c_shared"), song: v("c_song"), artistA: v("c_a"), artistB: v("c_b") },
-    me: { place: v("m_place"), age: v("m_age"), sign: v("m_sign"), time: v("m_time"), joined: joined("m") },
+    me: { place: v("m_place"), age: v("m_age"), sign: v("m_sign"), time: v("m_time"), joined: F("m_unknown").checked ? "" : joined("m") },
+    joinedUnknown: F("m_unknown").checked,
     name: v("name"),
     socials: Object.fromEntries(["instagram", "tiktok", "x", "snapchat", "discord", "spotify"].map((k) => [k, v("s_" + k)])),
     notifyEmail: F("notifyEmail").checked, email: v("email"),
@@ -290,6 +310,29 @@ async function api(path, opts = {}) {
   return j;
 }
 // Age, star sign and join date (month + year) are required for you and for your twin's card.
+// Your own join date can be skipped with "I don't know" (your twin's is printed on the card).
+function setUnknown(on) {
+  F("m_unknown").checked = on;
+  for (const n of ["m_month", "m_year"]) { F(n).disabled = on; if (on) F(n).classList.remove("missing"); }
+  $("#joinReq").classList.toggle("hide", on);
+}
+F("m_unknown").addEventListener("change", (e) => setUnknown(e.target.checked));
+document.querySelector(".small-drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#spData").click(); } });
+$("#spData").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const st = $("#spStatus");
+  st.textContent = "Reading…";
+  try {
+    const d = await SpotifyData.readJoinDate(file);
+    setUnknown(false);
+    F("m_month").value = d.month; F("m_year").value = d.year;
+    F("m_month").classList.add("filled"); F("m_year").classList.add("filled");
+    F("m_month").classList.remove("missing"); F("m_year").classList.remove("missing");
+    st.textContent = `Found it: you joined on ${d.date}.`;
+  } catch (x) { st.textContent = x.message || "Couldn't read that file."; }
+});
 const REQUIRED = [
   ["m_age", "your age"], ["m_sign", "your star sign"], ["m_month", "the month you joined Spotify"], ["m_year", "the year you joined Spotify"],
   ["t_age", "your twin's age"], ["t_sign", "your twin's star sign"], ["t_month", "your twin's join month"], ["t_year", "your twin's join year"],
@@ -304,7 +347,8 @@ function invalid(name) {
 }
 function check() {
   form.querySelectorAll(".missing").forEach((n) => n.classList.remove("missing"));
-  const bad = REQUIRED.filter(([n]) => invalid(n));
+  const skip = F("m_unknown").checked ? ["m_month", "m_year"] : [];
+  const bad = REQUIRED.filter(([n]) => !skip.includes(n) && invalid(n));
   bad.forEach(([n]) => F(n).classList.add("missing"));
   if (bad.length) F(bad[0][0]).focus();
   return bad.map(([, label]) => label);
@@ -391,6 +435,7 @@ function fill(e) {
     const [mo, yr] = split(src.joined); F(p + "_month").value = mo; F(p + "_year").value = yr;
   }
   if (e.conn) { F("c_shared").value = e.conn.shared || ""; F("c_song").value = e.conn.song || ""; F("c_a").value = e.conn.artistA || ""; F("c_b").value = e.conn.artistB || ""; }
+  setUnknown(!!e.me && !e.me.joined);
   F("name").value = e.name || "";
   for (const k of Object.keys(SOCIAL)) F("s_" + k).value = e.socials?.[k] || "";
   F("email").value = e.email || ""; F("notifyEmail").checked = !!e.email;

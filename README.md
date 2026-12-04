@@ -11,6 +11,10 @@ Your twin card describes your twin, and their card describes you. So every entry
 
 **Age, star sign and Spotify join date (month and year) are required** for both you and your twin's card. The page checks them before submitting, and the server checks them again.
 
+Many people don't know their own join date, and Spotify's Web API doesn't provide it. So the page offers:
+- an **"I don't know when I joined"** box (your twin's join date is still required, since it's printed on the card), and
+- an **import from Spotify's "Download your data"** export. Upload the .zip or `Userdata.json` and the page reads the `creationTime` field on the device (`public/spotifydata.js`). The file is never uploaded.
+
 A pair matches when **A's own details fit B's twin card** *and* **B's own details fit A's twin card**. Age and star sign must agree both ways. The **How We're Connected** card is the same for both twins (shared artist count, the song you both played, the "jump from X to Y" artists), so it counts as the strongest clue.
 
 - 50% or higher: shown as a "possible match", with socials hidden
@@ -66,6 +70,7 @@ Every push to the repo redeploys the site automatically.
 - `server.js`: API, matching, storage, alerts
 - `public/index.html`: the whole site (upload, reading screenshots, form, results)
 - `public/parse.js`: turns screenshot text into fields (also runs in Node for testing)
+- `public/spotifydata.js`: reads the join date from a Spotify data download (zip or Userdata.json)
 
 ## Tweaking
 

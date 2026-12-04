@@ -202,7 +202,9 @@ function readEntry(b) {
   if (!entry.me.sign) missing.push("your star sign");
   if (!entry.twin.age) missing.push("your twin's age");
   if (!entry.twin.sign) missing.push("your twin's star sign");
-  if (!entry.me.joined || entry.me.joined.length !== 7) missing.push("the month and year you joined Spotify");
+  // Your own join date may be left out with "I don't know"; if given it must be a full month and year.
+  if (b.joinedUnknown) entry.me.joined = null;
+  else if (!entry.me.joined || entry.me.joined.length !== 7) missing.push("the month and year you joined Spotify (or tick \"I don't know\")");
   if (!entry.twin.joined || entry.twin.joined.length !== 7) missing.push("your twin's join month and year");
   if (!Object.keys(entry.socials).length) missing.push("at least one social (so your twin can find you)");
   if (b.notifyEmail && !email) missing.push("a valid email");
