@@ -248,6 +248,21 @@ function prep(img) {
 const loadImg = (file) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
 const waitTess = () => new Promise((res) => { const t = setInterval(() => { if (window.Tesseract) { clearInterval(t); res(); } }, 100); });
 
+// Ask the server's AI reader first (it fixes OCR typos); fill any gaps from the regex parser.
+// If the AI reader is off, slow or down, the regex result is used on its own.
+const DEBUG = new URLSearchParams(location.search).has("debug"); // logs OCR text for building eval cases
+async function readCard(text) {
+  const rx = TwinParse.parse(text);
+  let ai = null;
+  try {
+    const r = await fetch("/api/extract", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) });
+    if (r.ok) ai = await r.json();
+  } catch {}
+  if (!ai || ai.kind === "unknown") return rx;
+  return { kind: ai.kind, fields: { ...(rx.kind === ai.kind ? rx.fields : {}), ...ai.fields } };
+}
+
 async function readFiles(files) {
   const status = $("#ocrStatus");
   const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, 4);
@@ -266,7 +281,8 @@ async function readFiles(files) {
       const { data } = await Tesseract.recognize(prep(img), "eng", {
         logger: (m) => { if (m.status === "recognizing text") status.textContent = `Reading screenshot ${n + 1} of ${list.length}… ${Math.round(m.progress * 100)}%`; },
       });
-      const { kind, fields: f } = TwinParse.parse(data.text);
+      if (DEBUG) console.log(JSON.stringify({ text: data.text }));
+      const { kind, fields: f } = await readCard(data.text);
       if (kind === "twin") {
         set("t_place", f.place); set("t_age", f.age); set("t_sign", f.sign); set("t_time", f.time);
         set("t_month", f.joinedMonth); set("t_year", f.joinedYear);

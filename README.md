@@ -20,11 +20,24 @@ A pair matches when **A's own details fit B's twin card** *and* **B's own detail
 - 50% or higher: shown as a "possible match", with socials hidden
 - 75% or higher: shown as your twin, with their socials visible, and they get an email or text alert if they turned alerts on
 
-Screenshots are read **in the visitor's browser** with Tesseract.js. Only the text fields are sent to the server, never the images.
+Screenshots are read **in the visitor's browser** with Tesseract.js. Images never leave the device.
+
+## AI reading
+
+OCR text from Wrapped cards is noisy (`Tor0nto`, `Gem1ni`, `Tay1or Swift`), and the regex parser can't fix that. So the page sends the text of each screenshot to `/api/extract`, and the server passes it to a small **Python (FastAPI) service** in `extractor/`, which:
+
+1. asks an LLM (Claude, through the Anthropic API) to fill in a fixed JSON schema, using a forced tool call so the reply is always structured;
+2. validates every field with Pydantic (valid star sign, age 13–110, join year from 2006, and so on) and drops any that fail;
+3. drops any value that **isn't actually in the OCR text** (fuzzy match, so fixed typos pass but invented values don't).
+
+The page merges this with the regex result, and still uses the regex parser alone if the service is off, slow or failing. Visitors can always correct fields by hand.
+
+`extractor/eval/run_eval.py` measures both parsers on labeled screenshots. See `extractor/README.md`.
 
 ## Privacy
 
 - Socials are only shown to someone who scores 75% or higher with you.
+- With AI reading on, the OCR text of each screenshot (not the image) is sent to Anthropic to be read. Nothing else is.
 - Email and phone are kept in separate columns and are never sent to anyone else. They're only used for the one alert.
 - Nobody can browse the list of entries. You only ever see your own matches.
 - Each person gets a private link (`/#me=id.token`) to come back to, edit, or delete their entry. That link is also what the alert sends.
@@ -49,6 +62,7 @@ The database is a single SQLite file (`twins.db`) that's created automatically.
 | `DB_PATH` | Local SQLite file when Turso isn't set (default `./twins.db`) |
 | `RESEND_API_KEY`, `FROM_EMAIL` | Email alerts through [Resend](https://resend.com). `FROM_EMAIL` must be on a domain you've verified there |
 | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` | Text alerts through [Twilio](https://twilio.com). `TWILIO_FROM` is your Twilio number |
+| `EXTRACTOR_URL`, `EXTRACTOR_TOKEN` | Turn on AI reading: the extractor service's address and the shared token it expects. Leave unset to use only the regex parser |
 
 If the email or SMS keys aren't set, alerts are printed to the server log instead.
 
@@ -65,11 +79,14 @@ Render's free sites sleep after 15 minutes with no visitors, so the next visit t
 
 Every push to the repo redeploys the site automatically.
 
+**AI reading (optional):** `render.yaml` also defines `twin-extractor`, a free Docker service. Deploy it as a Blueprint (**New → Blueprint**), paste your `ANTHROPIC_API_KEY` when asked, then set `EXTRACTOR_URL` on the site to the extractor's address. The shared token is generated and copied for you. Free services sleep, so the first screenshot after a quiet spell may use the regex parser while the extractor wakes up.
+
 ## Files
 
 - `server.js`: API, matching, storage, alerts
 - `public/index.html`: the whole site (upload, reading screenshots, form, results)
 - `public/parse.js`: turns screenshot text into fields (also runs in Node for testing)
+- `extractor/`: Python service that reads OCR text with an LLM (with tests, eval and Dockerfile)
 - `public/spotifydata.js`: reads the join date from a Spotify data download (zip or Userdata.json)
 
 ## Tweaking
