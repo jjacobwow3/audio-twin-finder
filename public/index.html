@@ -3,9 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Audio Twin Finder</title>
-<meta name="description" content="Upload your Wrapped audio twin screenshots and find the real person behind them.">
+<title>Audio Twin Finder · Meet your Spotify Wrapped audio twin</title>
+<meta name="description" content="Spotify Wrapped gave you an audio twin. Upload your twin screenshots and find the real person who listens just like you. Free, no sign-up.">
+<link rel="canonical" href="{{SITE_URL}}/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1b0f26">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Audio Twin Finder">
+<meta property="og:title" content="Find your Spotify Wrapped audio twin">
+<meta property="og:description" content="Upload your audio twin screenshots and meet the real person who listens just like you.">
+<meta property="og:url" content="{{SITE_URL}}/">
+<meta property="og:image" content="{{SITE_URL}}/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two overlapping rings beside the words Find your audio twin">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Find your Spotify Wrapped audio twin">
+<meta name="twitter:description" content="Upload your audio twin screenshots and meet the real person who listens just like you.">
+<meta name="twitter:image" content="{{SITE_URL}}/og-image.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Audio Twin Finder","url":"{{SITE_URL}}/",
+ "description":"Upload your Spotify Wrapped audio twin screenshots and find the real person who listens just like you.",
+ "applicationCategory":"EntertainmentApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700&display=swap">
 <style>
 /*
@@ -85,6 +112,9 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
     <h1 id="title">Find your audio twin</h1>
     <p id="lede">Wrapped told you someone out there listens just like you. Upload your twin screenshots and we'll find the real person, if they've uploaded too.</p>
   </header>
+
+  <main id="main">
+  <noscript><p class="card">Audio Twin Finder needs JavaScript to read your screenshots. Please turn it on and reload.</p></noscript>
 
   <!-- STEP 1: upload -->
   <section id="s-upload">
@@ -195,6 +225,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
       <p class="status" id="linkStatus"></p>
     </div>
   </section>
+  </main>
 
   <footer>Not affiliated with Spotify. <span id="count"></span></footer>
 </div>

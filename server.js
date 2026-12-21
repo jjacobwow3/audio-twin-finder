@@ -9,6 +9,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const zlib = require("node:zlib");
 
 const PORT = Number(process.env.PORT) || 3000;
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, "twins.db");
@@ -314,7 +315,46 @@ function readBody(req) {
   });
 }
 const sameToken = (a, b) => typeof a === "string" && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json",
+  ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8" };
+
+// ---------- web standards: security headers, robots, sitemap, compression ----------
+const HTTPS = PUBLIC_URL.startsWith("https://");
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "DENY",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "cross-origin-opener-policy": "same-origin",
+  // Scripts and styles are inline and Tesseract loads from a CDN, so this policy only locks down
+  // framing, plugins, <base> and form targets, which can't break the page.
+  "content-security-policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  ...(HTTPS ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
+};
+const INDEX = path.join(PUBLIC, "index.html");
+const fillSiteUrl = (html) => html.replaceAll("{{SITE_URL}}", PUBLIC_URL);
+const ROBOTS = () => `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${PUBLIC_URL}/sitemap.xml\n`;
+const SITEMAP = () => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${PUBLIC_URL}/</loc><lastmod>${fs.statSync(INDEX).mtime.toISOString().slice(0, 10)}</lastmod></url>
+</urlset>\n`;
+const NOT_FOUND = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Page not found · Audio Twin Finder</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b0f26;color:#f1e8ff;font:16px/1.5 system-ui,sans-serif;text-align:center}a{color:#ffd75e}</style>
+</head><body><main><h1>Page not found</h1><p><a href="/">Go to Audio Twin Finder</a></p></main></body></html>`;
+
+// Sends a text or file body with caching, gzip when the browser accepts it, and HEAD support.
+function sendBody(req, res, code, type, body, cache) {
+  const headers = { "content-type": type, "cache-control": cache, vary: "Accept-Encoding" };
+  if (/\bgzip\b/.test(req.headers["accept-encoding"] || "") && body.length > 1024) {
+    body = zlib.gzipSync(body);
+    headers["content-encoding"] = "gzip";
+  }
+  headers["content-length"] = body.length;
+  res.writeHead(code, headers);
+  res.end(req.method === "HEAD" ? undefined : body);
+}
 
 async function ownEntry(id, token) {
   const row = await one("SELECT * FROM entries WHERE id = ?", [String(id || "")]);
@@ -335,6 +375,7 @@ async function result(row) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const ip = req.headers["x-forwarded-for"]?.split(",")[0].trim() || req.socket.remoteAddress;
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   try {
     if (url.pathname.startsWith("/api/")) {
       await ready();
@@ -389,11 +430,20 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: "Not found" });
     }
 
-    let p = path.normalize(path.join(PUBLIC, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
-    if (!p.startsWith(PUBLIC)) return send(res, 403, { error: "Forbidden" });
-    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(PUBLIC, "index.html");
-    res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream" });
-    fs.createReadStream(p).pipe(res);
+    if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Method not allowed" });
+    if (url.pathname === "/robots.txt") return sendBody(req, res, 200, TYPES[".txt"], Buffer.from(ROBOTS()), "public, max-age=86400");
+    if (url.pathname === "/sitemap.xml") return sendBody(req, res, 200, TYPES[".xml"], Buffer.from(SITEMAP()), "public, max-age=86400");
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      return sendBody(req, res, 200, TYPES[".html"], Buffer.from(fillSiteUrl(fs.readFileSync(INDEX, "utf8"))), "no-cache");
+    }
+    const p = path.normalize(path.join(PUBLIC, decodeURIComponent(url.pathname)));
+    if (!p.startsWith(PUBLIC + path.sep)) return send(res, 403, { error: "Forbidden" });
+    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) {
+      return sendBody(req, res, 404, TYPES[".html"], Buffer.from(NOT_FOUND), "no-cache");
+    }
+    const ext = path.extname(p);
+    const cache = [".png", ".svg", ".ico"].includes(ext) ? "public, max-age=604800" : "public, max-age=3600";
+    return sendBody(req, res, 200, TYPES[ext] || "application/octet-stream", fs.readFileSync(p), cache);
   } catch (e) {
     const dbDown = /^Database error|fetch failed/.test(e.message || "");
     if (dbDown) console.error(e.message);
