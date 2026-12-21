@@ -17,3 +17,26 @@ services:
         sync: false
       - key: PUBLIC_URL
         sync: false
+      # AI reading: the extractor service's address, e.g. https://twin-extractor.onrender.com
+      - key: EXTRACTOR_URL
+        sync: false
+      - key: EXTRACTOR_TOKEN
+        fromService:
+          type: web
+          name: twin-extractor
+          envVarKey: EXTRACTOR_TOKEN
+
+  # Python service that reads OCR text with an LLM (extractor/). Optional: without it,
+  # the site falls back to the regex parser in public/parse.js.
+  - type: web
+    name: twin-extractor
+    runtime: docker
+    plan: free
+    dockerfilePath: ./extractor/Dockerfile
+    dockerContext: ./extractor
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: EXTRACTOR_TOKEN
+        generateValue: true

@@ -275,6 +275,23 @@ async function alertTwins(newId, matches) {
   }
 }
 
+// ---------- AI extraction (optional) ----------
+// The Python service in extractor/ turns noisy OCR text into fields with an LLM.
+// If it isn't configured or doesn't answer in time, the page uses its own regex parser.
+const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/$/, "");
+async function extractFields(text) {
+  if (!EXTRACTOR_URL) return null;
+  const r = await fetch(EXTRACTOR_URL + "/extract", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-extractor-token": process.env.EXTRACTOR_TOKEN || "" },
+    body: JSON.stringify({ text }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!r.ok) throw new Error(`extractor ${r.status}`);
+  const { kind, fields } = await r.json();
+  return { kind, fields };
+}
+
 // ---------- tiny rate limit ----------
 const hits = new Map();
 function limited(ip, max = 30) {
@@ -354,6 +371,17 @@ const server = http.createServer(async (req, res) => {
           await q("DELETE FROM entries WHERE id = ?", [row.id]);
           await q("DELETE FROM notified WHERE who = ? OR about = ?", [row.id, row.id]);
           return send(res, 200, { ok: true });
+        }
+      }
+      if (req.method === "POST" && url.pathname === "/api/extract") {
+        const text = String((await readBody(req)).text || "").slice(0, 4000);
+        if (!text.trim()) return send(res, 400, { error: "No text" });
+        try {
+          const out = await extractFields(text);
+          return out ? send(res, 200, out) : send(res, 503, { error: "AI reading is off" });
+        } catch (e) {
+          console.error("extract:", e.message);
+          return send(res, 502, { error: "AI reading failed" });
         }
       }
       if (url.pathname === "/api/stats") return send(res, 200, { total: await count() });
