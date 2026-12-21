@@ -7,7 +7,7 @@ Get the OCR text by opening the site with ?debug in the address (e.g. http://loc
 uploading a screenshot and copying the {"text": ...} line from the browser console.
 Then write the expected fields by looking at the screenshot yourself.
 
-  python eval/run_eval.py eval/cases.jsonl              # needs ANTHROPIC_API_KEY
+  python eval/run_eval.py eval/cases.jsonl              # needs GROQ_API_KEY (or the key for EXTRACTOR_PROVIDER)
   python eval/run_eval.py eval/cases.jsonl --no-llm     # regex only
 """
 
@@ -38,9 +38,9 @@ def regex_results(texts):
 
 
 def llm_results(texts):
-    from extractor.llm import AnthropicExtractor
+    from extractor.llm import make_extractor
 
-    ex = AnthropicExtractor()
+    ex = make_extractor()
     results = []
     for i, t in enumerate(texts, 1):
         print(f"  LLM {i}/{len(texts)}", end="\r", file=sys.stderr)

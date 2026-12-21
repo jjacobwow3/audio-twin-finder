@@ -8,7 +8,7 @@ from functools import lru_cache
 from fastapi import Depends, FastAPI, Header, HTTPException
 
 from . import pipeline
-from .llm import AnthropicExtractor, Extractor
+from .llm import Extractor, make_extractor
 from .schema import ExtractRequest, ExtractResponse
 
 log = logging.getLogger("extractor")
@@ -17,7 +17,7 @@ app = FastAPI(title="Audio Twin extractor", version="1.0.0")
 
 @lru_cache
 def get_extractor() -> Extractor:
-    return AnthropicExtractor()
+    return make_extractor()
 
 
 def check_token(x_extractor_token: str = Header(default="")) -> None:

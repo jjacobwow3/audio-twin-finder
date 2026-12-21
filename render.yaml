@@ -36,7 +36,8 @@ services:
     dockerContext: ./extractor
     healthCheckPath: /health
     envVars:
-      - key: ANTHROPIC_API_KEY
+      # Free key from console.groq.com (no card needed)
+      - key: GROQ_API_KEY
         sync: false
       - key: EXTRACTOR_TOKEN
         generateValue: true
