@@ -79,3 +79,36 @@ def test_numbers_must_appear_exactly():
 def test_similarity():
     assert similarity("Taylor Swift", "jump from Tay1or Swift to") >= 0.8
     assert similarity("Billie Eilish", "jump from Tay1or Swift to") < 0.8
+
+
+def test_provider_choice(monkeypatch):
+    from extractor import llm
+
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.delenv("EXTRACTOR_PROVIDER", raising=False)
+    monkeypatch.delenv("EXTRACTOR_MODEL", raising=False)
+    assert isinstance(llm.make_extractor(), llm.GroqExtractor)
+    monkeypatch.setenv("EXTRACTOR_PROVIDER", "nope")
+    with pytest.raises(ValueError):
+        llm.make_extractor()
+
+
+def test_groq_reads_the_tool_call(monkeypatch):
+    """The Groq reply is parsed from the forced function call."""
+    from types import SimpleNamespace as NS
+
+    from extractor import llm
+
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    ex = llm.GroqExtractor()
+    sent = {}
+
+    def create(**kw):
+        sent.update(kw)
+        call = NS(function=NS(name="record_card", arguments='{"kind": "twin", "age": 24}'))
+        return NS(choices=[NS(message=NS(tool_calls=[call]))])
+
+    ex.client = NS(chat=NS(completions=NS(create=create)))
+    assert ex.extract(TWIN_TEXT) == {"kind": "twin", "age": 24}
+    assert sent["tool_choice"]["function"]["name"] == "record_card"
+    assert sent["tools"][0]["function"]["parameters"]["properties"]["sign"]["enum"][0] == "Aries"
